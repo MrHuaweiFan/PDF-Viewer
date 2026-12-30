@@ -2,6 +2,9 @@ package barepdf.app
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
@@ -22,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -40,12 +44,14 @@ private fun BarButton(icon: ImageVector, label: String, enabled: Boolean = true,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun barColors() = TopAppBarDefaults.topAppBarColors(
-    containerColor = DarkGray,
-    scrolledContainerColor = DarkGray,
-    navigationIconContentColor = OnGray,
-    titleContentColor = OnGray,
-    actionIconContentColor = OnGray,
+    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
 )
+
+/** Rounded at the bottom with the Material 3 "extra large" corner (28dp). */
+@Composable
+private fun barModifier() =
+    Modifier.clip(MaterialTheme.shapes.extraLarge.copy(topStart = CornerSize(0.dp), topEnd = CornerSize(0.dp)))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +67,7 @@ fun FileTopBar(
     var menuOpen by remember { mutableStateOf(false) }
 
     TopAppBar(
+        modifier = barModifier(),
         colors = barColors(),
         navigationIcon = { BarButton(Icons.Back, "Back", onClick = onBack) },
         title = {
@@ -70,10 +77,21 @@ fun FileTopBar(
             BarButton(Icons.Search, "Search", enabled = ready, onClick = onSearch)
             Box {
                 BarButton(Icons.More, "More options", enabled = ready) { menuOpen = true }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = DarkGray) {
-                    for ((label, action) in listOf("Send file" to onSend, "Download" to onDownload, "Print" to onPrint)) {
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = MaterialTheme.shapes.large,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    val items = listOf(
+                        Triple("Send file", Icons.Share, onSend),
+                        Triple("Download", Icons.Download, onDownload),
+                        Triple("Print", Icons.Print, onPrint),
+                    )
+                    for ((label, icon, action) in items) {
                         DropdownMenuItem(
                             text = { Text(label) },
+                            leadingIcon = { Icon(icon, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 action()
@@ -101,6 +119,7 @@ fun SearchTopBar(
     LaunchedEffect(Unit) { focus.requestFocus() }
 
     TopAppBar(
+        modifier = barModifier(),
         colors = barColors(),
         navigationIcon = { BarButton(Icons.Back, "Close search", onClick = onClose) },
         title = {
@@ -109,20 +128,21 @@ fun SearchTopBar(
                 onValueChange = onQuery,
                 singleLine = true,
                 placeholder = { Text("Search") },
+                suffix = { Text(status, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onNext() }),
+                shape = CircleShape,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().padding(end = 4.dp).focusRequester(focus),
             )
         },
         actions = {
-            Text(status, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             BarButton(Icons.Up, "Previous match", enabled = hasMatches, onClick = onPrevious)
             BarButton(Icons.Down, "Next match", enabled = hasMatches, onClick = onNext)
         },

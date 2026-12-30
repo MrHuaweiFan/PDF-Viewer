@@ -10,6 +10,7 @@ It has no launcher icon to tap: open a PDF from any app and pick **PDF Viewer**.
 - Draggable scroll handle with a page counter
 - Top bar that gets out of the way while you read
 - Search, send, download and print
+- Material 3, with your wallpaper colours on Android 12 and newer
 - Black background for OLED screens
 
 ## Privacy
@@ -18,7 +19,7 @@ No permissions, no internet access, no telemetry. No history, no recent files, n
 
 ## Requirements
 
-Android 10 or newer. Search relies on the system's PDF engine, so it needs Android 15, or Android 12+ with up to date Google Play system updates.
+Android 10 or newer, on an ARM device. Pages are drawn by the system; search uses a bundled [PDFium](https://pdfium.googlesource.com/pdfium/), through [PdfiumAndroidKt](https://github.com/johngray1965/PdfiumAndroidKt).
 
 Password protected PDFs are not supported.
 

@@ -44,7 +44,6 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,15 +72,14 @@ fun PdfPages(
     val pages = remember(document) { mutableStateMapOf<Int, ImageBitmap>() }
     var snapshot by remember(document, camera.viewport) { mutableStateOf<Snapshot?>(null) }
     val scope = rememberCoroutineScope()
-    val motion = remember { arrayOfNulls<Job>(1) }
     val tap by rememberUpdatedState(onTap)
     val pull by rememberUpdatedState(onPullPastTop)
 
     // Low cost bitmaps of the pages around the screen, shown while moving.
     LaunchedEffect(document, camera.viewport.width) {
         pages.clear()
-        val width = min(camera.viewport.width, MAX_PAGE_WIDTH)
-        if (width == 0) return@LaunchedEffect
+        if (camera.viewport.width == 0) return@LaunchedEffect
+        val width = min(camera.pageWidth.roundToInt(), MAX_PAGE_WIDTH)
         snapshotFlow { camera.visiblePages() }.distinctUntilChanged().collect { visible ->
             val wanted = (visible.first - 1).coerceAtLeast(0)..(visible.last + 1).coerceAtMost(document.pageCount - 1)
             pages.keys.retainAll { it in wanted }
@@ -114,8 +112,8 @@ fun PdfPages(
                     onTap = { tap() },
                     onDoubleTap = { position ->
                         val target = if (camera.zoom > 1.05f) 1f else DOUBLE_TAP_ZOOM
-                        motion[0]?.cancel()
-                        motion[0] = scope.launch {
+                        camera.stop()
+                        camera.motion = scope.launch {
                             animate(camera.zoom, target) { value, _ ->
                                 camera.transform(position, Offset.Zero, value / camera.zoom)
                             }
@@ -128,8 +126,8 @@ fun PdfPages(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     // Touching a moving page stops it, and does not count as a tap.
-                    if (motion[0]?.isActive == true) down.consume()
-                    motion[0]?.cancel()
+                    if (camera.motion?.isActive == true) down.consume()
+                    camera.stop()
 
                     val velocity = VelocityTracker()
                     velocity.addPointerInputChange(down)
@@ -164,7 +162,7 @@ fun PdfPages(
 
                     if (moving && !pinched) {
                         val speed = velocity.calculateVelocity()
-                        motion[0] = scope.launch {
+                        camera.motion = scope.launch {
                             AnimationState(
                                 Offset.VectorConverter,
                                 initialValue = camera.offset,

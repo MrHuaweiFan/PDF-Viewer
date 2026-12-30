@@ -1,7 +1,6 @@
 package barepdf.app
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +49,7 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
     val scope = rememberCoroutineScope()
     val document = result?.getOrNull()
     val camera = remember(document) {
-        document?.takeIf { it.pageCount > 0 }?.let { Camera(it.pageRatios, with(density) { 8.dp.toPx() }) }
+        document?.takeIf { it.pageCount > 0 }?.let { Camera(it.pageRatios, with(density) { 16.dp.toPx() }) }
     }
 
     var barVisible by remember { mutableStateOf(true) }
@@ -88,7 +88,9 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
         if (document == null || text.isEmpty()) return@LaunchedEffect
         delay(300)
         for (page in 0 until document.pageCount) {
-            val found = withContext(Dispatchers.IO) { document.search(page, text) }
+            val found = withContext(Dispatchers.IO) {
+                runCatching { document.search(page, text) }.getOrDefault(emptyList())
+            }
             if (found.isEmpty()) continue
             val first = matches.isEmpty()
             matches = matches + found.map { Match(page, it) }
@@ -137,13 +139,13 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
                 )
                 ScrollHandle(camera, document.pageCount, bottomInset, Modifier.align(Alignment.TopEnd))
             }
-            result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = OnGray)
+            result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             else -> Text(
                 text = when {
                     result.exceptionOrNull() is SecurityException -> "This PDF is password protected"
                     else -> "Can't open this PDF"
                 },
-                color = OnGray,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -176,13 +178,7 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
                         name = name,
                         ready = camera != null,
                         onBack = onClose,
-                        onSearch = {
-                            if (PdfDocument.canSearch) {
-                                searching = true
-                            } else {
-                                Toast.makeText(context, "Search needs a newer Android version", Toast.LENGTH_SHORT).show()
-                            }
-                        },
+                        onSearch = { searching = true },
                         onSend = { sendFile(context, uri, name) },
                         onDownload = { document?.let { scope.launch { download(context, it, name) } } },
                         onPrint = { document?.let { printDocument(context, it, name) } },

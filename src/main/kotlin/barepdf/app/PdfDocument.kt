@@ -1,6 +1,5 @@
 package barepdf.app
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -10,11 +9,10 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
-import android.graphics.pdf.PdfRendererPreV
 import android.net.Uri
-import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.os.ext.SdkExtensions
+import io.legere.pdfiumandroid.PdfPage
+import io.legere.pdfiumandroid.PdfiumCore
 import java.io.Closeable
 import java.io.File
 import java.io.OutputStream
@@ -22,6 +20,7 @@ import java.nio.ByteBuffer
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import io.legere.pdfiumandroid.PdfDocument as TextDocument
 
 /** Thread-safe wrapper around the platform renderer, which only allows one open page at a time. */
 class PdfDocument private constructor(
@@ -36,7 +35,7 @@ class PdfDocument private constructor(
     val pageCount get() = pageRatios.size
 
     private var closed = false
-    private var textRenderer: PdfRendererPreV? = null
+    private var textDocument: TextDocument? = null
 
     @Synchronized
     fun renderPage(index: Int, width: Int): Bitmap? {
@@ -74,24 +73,31 @@ class PdfDocument private constructor(
     }
 
     /** Matches of [query] on a page. Each match is a list of boxes, relative to the page size (0..1). */
-    @SuppressLint("NewApi")
     @Synchronized
     fun search(index: Int, query: String): List<List<RectF>> {
-        if (closed || !canSearch) return emptyList()
-
-        fun relative(boxes: List<RectF>, width: Int, height: Int) =
-            boxes.map { RectF(it.left / width, it.top / height, it.right / width, it.bottom / height) }
-
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            renderer.openPage(index).use { page ->
-                page.searchText(query).map { relative(it.bounds, page.width, page.height) }
+        if (closed) return emptyList()
+        // The system only searches on recent versions, so the bundled PDFium does it everywhere.
+        val document = textDocument ?: PdfiumCore().newDocument(file.dup()).also { textDocument = it }
+        return document.openPage(index)?.use { page ->
+            page.openTextPage().use { text ->
+                val find = text.findStart(query, emptySet(), 0) ?: return@use emptyList()
+                find.use {
+                    buildList {
+                        while (find.findNext()) {
+                            val rects = text.textPageCountRects(find.getSchResultIndex(), find.getSchCount())
+                            add((0 until rects).mapNotNull(text::textPageGetRect).map { relative(page, it) })
+                        }
+                    }
+                }
             }
-        } else {
-            val preV = textRenderer ?: PdfRendererPreV(file.dup()).also { textRenderer = it }
-            preV.openPage(index).use { page ->
-                page.searchText(query).map { relative(it.bounds, page.width, page.height) }
-            }
-        }
+        }.orEmpty()
+    }
+
+    /** From PDF coordinates to fractions of the page as displayed, rotation and cropping included. */
+    private fun relative(page: PdfPage, box: RectF): RectF {
+        val mapped = page.mapRectToDevice(0, 0, SEARCH_SCALE, SEARCH_SCALE, 0, box).apply { sort() }
+        val scale = SEARCH_SCALE.toFloat()
+        return RectF(mapped.left / scale, mapped.top / scale, mapped.right / scale, mapped.bottom / scale)
     }
 
     /** Copies the original bytes, without touching the file position the renderer relies on. */
@@ -113,23 +119,17 @@ class PdfDocument private constructor(
         }
     }
 
-    @SuppressLint("NewApi")
     @Synchronized
     override fun close() {
         if (closed) return
         closed = true
-        textRenderer?.close()
+        textDocument?.close()
         renderer.close()
     }
 
     companion object {
         private const val MAX_PAGE_PIXELS = 6_000_000f
-
-        /** Text search comes with the system: Android 15, or 12+ with current Google Play system updates. */
-        val canSearch: Boolean =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ||
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
+        private const val SEARCH_SCALE = 100_000
 
         fun open(context: Context, uri: Uri): PdfDocument {
             val file = openSeekable(context, uri)

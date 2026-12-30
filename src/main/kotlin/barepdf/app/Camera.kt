@@ -10,12 +10,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
+import kotlinx.coroutines.Job
 
 private const val MIN_ZOOM = 0.25f
 private const val MAX_ZOOM = 8f
 
 /**
- * Where the screen is looking. Pages are stacked vertically, each as wide as the screen at zoom 1.
+ * Where the screen is looking. Pages are stacked vertically with [gap] between and around them,
+ * so at zoom 1 they are as wide as the screen minus both side margins.
  * A point on screen is `content * zoom - offset`.
  */
 @Stable
@@ -31,6 +33,16 @@ class Camera(private val ratios: FloatArray, private val gap: Float) {
     var moves by mutableIntStateOf(0)
         private set
 
+    /** The fling or zoom animation in progress, if any. */
+    var motion: Job? = null
+
+    fun stop() {
+        motion?.cancel()
+    }
+
+    /** Width of a page at zoom 1. */
+    val pageWidth get() = (viewport.width - 2 * gap).coerceAtLeast(1f)
+
     var topInset = 0f
         private set
     private var bottomInset = 0f
@@ -44,13 +56,13 @@ class Camera(private val ratios: FloatArray, private val gap: Float) {
         val scale = if (first) 1f else size.width.toFloat() / viewport.width
         topInset = top
         bottomInset = bottom
-        var y = 0f
+        viewport = size
+        var y = gap
         for (i in ratios.indices) {
             tops[i] = y
-            y += size.width * ratios[i] + gap
+            y += pageWidth * ratios[i] + gap
         }
-        contentHeight = max(0f, y - gap)
-        viewport = size
+        contentHeight = y
         offset = clamp(if (first) Offset(0f, -top) else offset * scale, zoom)
     }
 
@@ -85,10 +97,10 @@ class Camera(private val ratios: FloatArray, private val gap: Float) {
         scrollTo(Offset(offset.x, minY() + fraction.coerceIn(0f, 1f) * (maxY(zoom) - minY())))
 
     fun pageBounds(index: Int): RectF {
-        val left = -offset.x
+        val left = gap * zoom - offset.x
         val top = tops[index] * zoom - offset.y
-        val width = viewport.width * zoom
-        return RectF(left, top, left + width, top + viewport.width * ratios[index] * zoom)
+        val width = pageWidth * zoom
+        return RectF(left, top, left + width, top + width * ratios[index])
     }
 
     private fun pageAt(screenY: Float): Int {
@@ -108,8 +120,9 @@ class Camera(private val ratios: FloatArray, private val gap: Float) {
 
     /** Brings a box, relative to its page, to the middle of the screen. */
     fun reveal(page: Int, box: RectF) {
-        val x = viewport.width * box.centerX()
-        val y = tops[page] + viewport.width * ratios[page] * box.centerY()
+        val x = gap + pageWidth * box.centerX()
+        val y = tops[page] + pageWidth * ratios[page] * box.centerY()
+        stop()
         scrollTo(Offset(x * zoom - viewport.width / 2f, y * zoom - viewport.height / 2f))
     }
 }
