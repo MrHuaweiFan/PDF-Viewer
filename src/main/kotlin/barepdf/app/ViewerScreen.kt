@@ -187,7 +187,7 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
                             ready = camera != null,
                             onBack = onClose,
                             onSearch = { searching = true },
-                            onSend = { sendFile(context, uri, name) },
+                            onSend = { sendFile(context, uri) },
                             onDownload = { document?.let { scope.launch { download(context, it, name) } } },
                             onPrint = { document?.let { printDocument(context, it, name) } },
                         )

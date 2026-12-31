@@ -10,7 +10,8 @@ android {
     defaultConfig {
         applicationId = "barepdf.app"
         minSdk = 29
-        targetSdk = 37
+        // Same as WebGPT, so that sharing opens the ROM's own share menu.
+        targetSdk = 34
         versionCode = 3
         versionName = "1.2"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

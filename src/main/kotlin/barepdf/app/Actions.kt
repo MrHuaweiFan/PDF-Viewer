@@ -1,6 +1,5 @@
 package barepdf.app
 
-import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -21,15 +20,12 @@ import kotlinx.coroutines.withContext
 
 private const val PDF = "application/pdf"
 
-fun sendFile(context: Context, uri: Uri, name: String) {
+fun sendFile(context: Context, uri: Uri) {
     val send = Intent(Intent.ACTION_SEND)
         .setType(PDF)
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(name, uri)
-    // Not Intent.createChooser: that always opens Android's own Sharesheet, while a plain
-    // send opens the share menu the ROM provides.
-    runCatching { context.startActivity(send) }
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(Intent.createChooser(send, "Share")) }
         .onFailure { Toast.makeText(context, "Couldn't send the file", Toast.LENGTH_SHORT).show() }
 }
 
