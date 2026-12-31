@@ -36,6 +36,9 @@ class Camera(private val ratios: FloatArray, private val gap: Float) {
     /** The fling or zoom animation in progress, if any. */
     var motion: Job? = null
 
+    /** Scroll speed of the fling in progress, in pixels per second. */
+    var flingSpeed = Offset.Zero
+
     fun stop() {
         motion?.cancel()
     }

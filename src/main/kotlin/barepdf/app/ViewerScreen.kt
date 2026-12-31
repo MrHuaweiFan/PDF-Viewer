@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -139,7 +141,7 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
                 )
                 ScrollHandle(camera, document.pageCount, bottomInset, Modifier.align(Alignment.TopEnd))
             }
-            result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            result == null -> LoadingIndicator(Modifier.align(Alignment.Center))
             else -> Text(
                 text = when {
                     result.exceptionOrNull() is SecurityException -> "This PDF is password protected"

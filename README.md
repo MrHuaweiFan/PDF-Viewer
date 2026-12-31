@@ -10,7 +10,7 @@ It has no launcher icon to tap: open a PDF from any app and pick **PDF Viewer**.
 - Draggable scroll handle with a page counter
 - Top bar that gets out of the way while you read
 - Search, send, download and print
-- Material 3, with your wallpaper colours on Android 12 and newer
+- Material 3 Expressive, with your wallpaper colours on Android 12 and newer
 - Black background for OLED screens
 
 ## Privacy

@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,9 @@ fun ScrollHandle(camera: Camera, pageCount: Int, bottomInset: Float, modifier: M
     var dragFraction by remember { mutableFloatStateOf(0f) }
     val handlePixels = with(LocalDensity.current) { HANDLE_SIZE.toPx() }
 
+    val page by remember(camera) { derivedStateOf { camera.currentPage } }
+    val scrollable by remember(camera) { derivedStateOf { camera.scrollable } }
+
     LaunchedEffect(camera) {
         snapshotFlow { camera.moves to dragging }.collectLatest { (moves, held) ->
             if (moves == 0) return@collectLatest
@@ -60,7 +64,7 @@ fun ScrollHandle(camera: Camera, pageCount: Int, bottomInset: Float, modifier: M
     fun track() = camera.viewport.height - camera.topInset - bottomInset - handlePixels
 
     AnimatedVisibility(
-        visible = visible && camera.scrollable,
+        visible = visible && scrollable,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = modifier.offset {
@@ -74,7 +78,7 @@ fun ScrollHandle(camera: Camera, pageCount: Int, bottomInset: Float, modifier: M
                 shadowElevation = 3.dp,
             ) {
                 Text(
-                    text = "${camera.currentPage + 1}/$pageCount",
+                    text = "${page + 1}/$pageCount",
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )

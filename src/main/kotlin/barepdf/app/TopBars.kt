@@ -7,12 +7,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -34,10 +39,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/** Expressive icon buttons change shape while pressed. [tonal] ones sit in a filled container. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BarButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled) {
-        Icon(icon, contentDescription = label)
+private fun BarButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    tonal: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val content = @Composable { Icon(icon, contentDescription = label) }
+    if (tonal) {
+        FilledTonalIconButton(onClick, IconButtonDefaults.shapes(), enabled = enabled, content = content)
+    } else {
+        IconButton(onClick, IconButtonDefaults.shapes(), enabled = enabled, content = content)
     }
 }
 
@@ -53,7 +69,7 @@ private fun barColors() = TopAppBarDefaults.topAppBarColors(
 private fun barModifier() =
     Modifier.clip(MaterialTheme.shapes.extraLarge.copy(topStart = CornerSize(0.dp), topEnd = CornerSize(0.dp)))
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FileTopBar(
     name: String,
@@ -71,32 +87,34 @@ fun FileTopBar(
         colors = barColors(),
         navigationIcon = { BarButton(Icons.Back, "Back", onClick = onBack) },
         title = {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMediumEmphasized)
         },
         actions = {
             BarButton(Icons.Search, "Search", enabled = ready, onClick = onSearch)
             Box {
                 BarButton(Icons.More, "More options", enabled = ready) { menuOpen = true }
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    shape = MaterialTheme.shapes.large,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    val items = listOf(
-                        Triple("Send file", Icons.Share, onSend),
-                        Triple("Download", Icons.Download, onDownload),
-                        Triple("Print", Icons.Print, onPrint),
-                    )
-                    for ((label, icon, action) in items) {
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            leadingIcon = { Icon(icon, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                action()
-                            },
+                DropdownMenuPopup(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+                        val items = listOf(
+                            Triple("Send file", Icons.Share, onSend),
+                            Triple("Download", Icons.Download, onDownload),
+                            Triple("Print", Icons.Print, onPrint),
                         )
+                        items.forEachIndexed { index, (label, icon, action) ->
+                            DropdownMenuItem(
+                                onClick = {
+                                    menuOpen = false
+                                    action()
+                                },
+                                text = { Text(label) },
+                                shape = when (index) {
+                                    0 -> MenuDefaults.leadingItemShape
+                                    items.lastIndex -> MenuDefaults.trailingItemShape
+                                    else -> MenuDefaults.middleItemShape
+                                },
+                                leadingIcon = { Icon(icon, contentDescription = null) },
+                            )
+                        }
                     }
                 }
             }
@@ -143,8 +161,8 @@ fun SearchTopBar(
             )
         },
         actions = {
-            BarButton(Icons.Up, "Previous match", enabled = hasMatches, onClick = onPrevious)
-            BarButton(Icons.Down, "Next match", enabled = hasMatches, onClick = onNext)
+            BarButton(Icons.Up, "Previous match", enabled = hasMatches, tonal = false, onClick = onPrevious)
+            BarButton(Icons.Down, "Next match", enabled = hasMatches, tonal = false, onClick = onNext)
         },
     )
 }

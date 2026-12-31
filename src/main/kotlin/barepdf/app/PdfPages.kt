@@ -5,7 +5,7 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
-import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Velocity
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -81,11 +82,13 @@ fun PdfPages(
         if (camera.viewport.width == 0) return@LaunchedEffect
         val width = min(camera.pageWidth.roundToInt(), MAX_PAGE_WIDTH)
         snapshotFlow { camera.visiblePages() }.distinctUntilChanged().collect { visible ->
-            val wanted = (visible.first - 1).coerceAtLeast(0)..(visible.last + 1).coerceAtMost(document.pageCount - 1)
+            val wanted = (visible.first - 1).coerceAtLeast(0)..(visible.last + 2).coerceAtMost(document.pageCount - 1)
             pages.keys.retainAll { it in wanted }
             for (index in visible + wanted.filter { it !in visible }) {
                 if (index in pages) continue
-                val bitmap = withContext(Dispatchers.IO) { document.renderPage(index, width) } ?: continue
+                val bitmap = withContext(Dispatchers.IO) {
+                    document.renderPage(index, width)?.apply { prepareToDraw() }
+                } ?: continue
                 pages[index] = bitmap.asImageBitmap()
             }
         }
@@ -122,15 +125,18 @@ fun PdfPages(
                 )
             }
             .pointerInput(camera) {
-                val decay = exponentialDecay<Offset>(frictionMultiplier = 0.5f)
+                // The same fling curve as the rest of Android.
+                val decay = splineBasedDecay<Offset>(this)
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     // Touching a moving page stops it, and does not count as a tap.
                     if (camera.motion?.isActive == true) down.consume()
+                    // What is left of a fling this touch interrupts.
+                    val carried = if (camera.motion?.isActive == true) camera.flingSpeed else Offset.Zero
                     camera.stop()
 
-                    val velocity = VelocityTracker()
-                    velocity.addPointerInputChange(down)
+                    val tracker = VelocityTracker()
+                    tracker.addPointerInputChange(down)
                     var moving = false
                     var pinched = false
                     var slopPan = Offset.Zero
@@ -139,7 +145,7 @@ fun PdfPages(
                     while (true) {
                         val event = awaitPointerEvent()
                         if (event.changes.size > 1) pinched = true
-                        event.changes.firstOrNull { it.id == down.id }?.let(velocity::addPointerInputChange)
+                        event.changes.firstOrNull { it.id == down.id }?.let(tracker::addPointerInputChange)
                         if (event.changes.none { it.pressed }) break
 
                         val pan = event.calculatePan()
@@ -161,13 +167,20 @@ fun PdfPages(
                     }
 
                     if (moving && !pinched) {
-                        val speed = velocity.calculateVelocity()
+                        val limit = viewConfiguration.maximumFlingVelocity
+                        val release = tracker.calculateVelocity(Velocity(limit, limit))
+                        var speed = Offset(-release.x, -release.y)
+                        // Swiping again the same way builds up speed.
+                        if (speed.y * carried.y > 0) speed += carried
                         camera.motion = scope.launch {
-                            AnimationState(
-                                Offset.VectorConverter,
-                                initialValue = camera.offset,
-                                initialVelocity = Offset(-speed.x, -speed.y),
-                            ).animateDecay(decay) { camera.scrollTo(value) }
+                            AnimationState(Offset.VectorConverter, initialValue = camera.offset, initialVelocity = speed)
+                                .animateDecay(decay) {
+                                    camera.flingSpeed = this.velocity
+                                    camera.scrollTo(value)
+                                    // Stop at an edge, so that the next tap counts as a tap.
+                                    val stuckX = camera.zoom <= 1f || camera.offset.x != value.x
+                                    if (stuckX && camera.offset.y != value.y) cancelAnimation()
+                                }
                         }
                     }
                 }

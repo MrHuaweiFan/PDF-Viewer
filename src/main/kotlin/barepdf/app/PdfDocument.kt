@@ -15,6 +15,7 @@ import io.legere.pdfiumandroid.PdfPage
 import io.legere.pdfiumandroid.PdfiumCore
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import kotlin.math.min
@@ -132,7 +133,12 @@ class PdfDocument private constructor(
         private const val SEARCH_SCALE = 100_000
 
         fun open(context: Context, uri: Uri): PdfDocument {
-            val file = openSeekable(context, uri)
+            // Only the renderer's SecurityException means a password; this one means no access.
+            val file = try {
+                openSeekable(context, uri)
+            } catch (e: SecurityException) {
+                throw IOException(e)
+            }
             return try {
                 PdfDocument(file, PdfRenderer(file))
             } catch (e: Exception) {
