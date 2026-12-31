@@ -27,7 +27,9 @@ fun sendFile(context: Context, uri: Uri, name: String) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(name, uri)
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
+    // Not Intent.createChooser: that always opens Android's own Sharesheet, while a plain
+    // send opens the share menu the ROM provides.
+    runCatching { context.startActivity(send) }
         .onFailure { Toast.makeText(context, "Couldn't send the file", Toast.LENGTH_SHORT).show() }
 }
 
