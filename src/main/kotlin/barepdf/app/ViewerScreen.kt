@@ -3,6 +3,10 @@ package barepdf.app
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -157,34 +161,37 @@ fun ViewerScreen(uri: Uri, name: String, result: Result<PdfDocument>?, onClose: 
 
         AnimatedVisibility(
             visible = barVisible || searching || camera == null,
-            enter = slideInVertically { -it },
-            exit = slideOutVertically { -it },
+            enter = slideInVertically(tween(150, easing = LinearOutSlowInEasing)) { -it },
+            exit = slideOutVertically(tween(150, easing = FastOutLinearInEasing)) { -it },
         ) {
             Box(Modifier.onSizeChanged { barHeight = it.height }) {
-                if (searching) {
-                    SearchTopBar(
-                        query = query,
-                        status = when {
-                            matches.isNotEmpty() -> "${selected + 1}/${matches.size}"
-                            searchDone -> "0/0"
-                            else -> ""
-                        },
-                        hasMatches = matches.isNotEmpty(),
-                        onQuery = { query = it },
-                        onPrevious = { select(selected - 1) },
-                        onNext = { select(selected + 1) },
-                        onClose = ::closeSearch,
-                    )
-                } else {
-                    FileTopBar(
-                        name = name,
-                        ready = camera != null,
-                        onBack = onClose,
-                        onSearch = { searching = true },
-                        onSend = { sendFile(context, uri, name) },
-                        onDownload = { document?.let { scope.launch { download(context, it, name) } } },
-                        onPrint = { document?.let { printDocument(context, it, name) } },
-                    )
+                // The old bar fades out instead of vanishing, so the tapped button finishes its ripple.
+                Crossfade(searching, animationSpec = tween(200), label = "bar") { search ->
+                    if (search) {
+                        SearchTopBar(
+                            query = query,
+                            status = when {
+                                matches.isNotEmpty() -> "${selected + 1}/${matches.size}"
+                                searchDone -> "0/0"
+                                else -> ""
+                            },
+                            hasMatches = matches.isNotEmpty(),
+                            onQuery = { query = it },
+                            onPrevious = { select(selected - 1) },
+                            onNext = { select(selected + 1) },
+                            onClose = ::closeSearch,
+                        )
+                    } else {
+                        FileTopBar(
+                            name = name,
+                            ready = camera != null,
+                            onBack = onClose,
+                            onSearch = { searching = true },
+                            onSend = { sendFile(context, uri, name) },
+                            onDownload = { document?.let { scope.launch { download(context, it, name) } } },
+                            onPrint = { document?.let { printDocument(context, it, name) } },
+                        )
+                    }
                 }
             }
         }

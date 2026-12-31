@@ -1,6 +1,7 @@
 package barepdf.app
 
 import android.graphics.RectF
+import android.os.SystemClock
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -53,6 +55,7 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_PAGE_WIDTH = 1440
 private const val DOUBLE_TAP_ZOOM = 2.5f
+private val DOUBLE_TAP_SLOP = 100.dp
 
 /** A search result: the page it is on and the boxes that highlight it. */
 class Match(val page: Int, val boxes: List<RectF>)
@@ -111,9 +114,19 @@ fun PdfPages(
             .fillMaxSize()
             .semantics { contentDescription = "PDF pages" }
             .pointerInput(camera) {
+                // Passing onDoubleTap would hold every single tap back until the double tap window ends.
+                // So a tap acts at once, and a second one takes it back before zooming.
+                var lastTime = 0L
+                var lastPosition = Offset.Zero
                 detectTapGestures(
-                    onTap = { tap() },
-                    onDoubleTap = { position ->
+                    onTap = { position ->
+                        val now = SystemClock.uptimeMillis()
+                        val double = now - lastTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                            (position - lastPosition).getDistance() <= DOUBLE_TAP_SLOP.toPx()
+                        lastTime = if (double) 0L else now
+                        lastPosition = position
+                        tap()
+                        if (!double) return@detectTapGestures
                         val target = if (camera.zoom > 1.05f) 1f else DOUBLE_TAP_ZOOM
                         camera.stop()
                         camera.motion = scope.launch {
