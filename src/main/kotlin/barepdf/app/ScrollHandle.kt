@@ -110,7 +110,8 @@ fun ScrollHandle(camera: Camera, pageCount: Int, bottomInset: Float, modifier: M
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = HandleGrey,
+                    contentColor = OnHandleGrey,
                     shadowElevation = 3.dp,
                     modifier = Modifier.size(HANDLE_SIZE),
                 ) {

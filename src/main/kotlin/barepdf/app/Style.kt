@@ -1,10 +1,52 @@
 package barepdf.app
 
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+
+private val LightGrey = Color(0xFFE3E3E3)
+private val DarkGrey = Color(0xFF1F1F1F)
+
+val HandleGrey = Color(0xFFEDEDED)
+val OnHandleGrey = DarkGrey
+
+/** Neutral greys throughout, so neither the wallpaper nor the Material defaults tint anything purple. */
+val GreyColors = darkColorScheme(
+    primary = LightGrey,
+    onPrimary = DarkGrey,
+    primaryContainer = Color(0xFF474747),
+    onPrimaryContainer = LightGrey,
+    inversePrimary = Color(0xFF5E5E5E),
+    secondary = Color(0xFFC7C7C7),
+    onSecondary = Color(0xFF303030),
+    secondaryContainer = Color(0xFF444444),
+    onSecondaryContainer = LightGrey,
+    tertiary = Color(0xFFC7C7C7),
+    onTertiary = Color(0xFF303030),
+    tertiaryContainer = Color(0xFF474747),
+    onTertiaryContainer = LightGrey,
+    background = Color.Black,
+    onBackground = LightGrey,
+    surface = Color(0xFF131313),
+    onSurface = LightGrey,
+    surfaceVariant = Color(0xFF444746),
+    onSurfaceVariant = Color(0xFFC7C7C7),
+    surfaceTint = LightGrey,
+    inverseSurface = LightGrey,
+    inverseOnSurface = Color(0xFF303030),
+    outline = Color(0xFF8F8F8F),
+    outlineVariant = Color(0xFF474747),
+    surfaceBright = Color(0xFF393939),
+    surfaceDim = Color(0xFF131313),
+    surfaceContainerLowest = Color(0xFF0E0E0E),
+    surfaceContainerLow = DarkGrey,
+    surfaceContainer = Color(0xFF2B2B2B),
+    surfaceContainerHigh = Color(0xFF303030),
+    surfaceContainerHighest = Color(0xFF3B3B3B),
+)
 
 /**
  * The few Material Symbols (rounded) the app uses, so the icon libraries are not needed.
